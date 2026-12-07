@@ -1,6 +1,6 @@
 # EZHI local mode off - set no output
 #
-# When input_boolean.ezhi_local_mode is switched off, set the output mode to "No output" and
+# When input_boolean.ezhi_local_mode is switched off, set the mode to "No output" and
 # the power limit to 0 W. It has no conditions on purpose: it must run when local mode is
 # already off. After you switch local mode on again, the mode stays at "No output" until you
 # select another one.

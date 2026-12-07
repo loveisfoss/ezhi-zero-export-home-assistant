@@ -1,6 +1,6 @@
 # Adjustable values (Number helpers)
 
-Seven Number helpers let you change the tuning of the automations from the Home Assistant dashboard, without editing any YAML.
+Eleven Number helpers let you change the tuning of the automations from the Home Assistant dashboard, without editing any YAML.
 
 | Entity | Name | My value | Range (step) | Unit | Used by |
 |---|---|---|---|---|---|
@@ -8,9 +8,13 @@ Seven Number helpers let you change the tuning of the automations from the Home 
 | `input_number.ezhi_zero_export_band_min` | EZHI zero export band min | 0 | -50 to 50 (1) | W | `zero-export.yaml` |
 | `input_number.ezhi_zero_export_band_max` | EZHI zero export band max | 8 | 0 to 100 (1) | W | `zero-export.yaml` |
 | `input_number.ezhi_max_power_limit` | EZHI max power limit | 800 | 30 to 1200 (10) | W | `zero-export.yaml`, [`max-power-limit-clamp.yaml`](../automations/max-power-limit-clamp.yaml) |
-| `input_number.ezhi_stable_power` | EZHI stable output power | 40 | 30 to 800 (5) | W | [`stable-output-on-selection.yaml`](../automations/stable-output-on-selection.yaml), [`stable-output-timed-check.yaml`](../automations/stable-output-timed-check.yaml) |
-| `input_number.ezhi_low_battery_soc` | EZHI low battery level | 22 | 5 to 50 (1) | % | [`low-battery-mode.yaml`](../automations/low-battery-mode.yaml) |
-| `input_number.ezhi_recovery_soc` | EZHI recovery level | 27 | 5 to 100 (1) | % | [`battery-recovered.yaml`](../automations/battery-recovered.yaml), [`connectivity-recovery.yaml`](../automations/connectivity-recovery.yaml), [`connectivity-problem.yaml`](../automations/connectivity-problem.yaml) (message) |
+| `input_number.ezhi_stable_output_power` | EZHI stable output power | 40 | 30 to 800 (5) | W | [`stable-output-on-selection.yaml`](../automations/stable-output-on-selection.yaml), [`stable-output-timed-check.yaml`](../automations/stable-output-timed-check.yaml) |
+| `input_number.ezhi_low_battery_soc` | EZHI low battery SOC | 35 | 5 to 50 (1) | % | [`low-battery-mode.yaml`](../automations/low-battery-mode.yaml) |
+| `input_number.ezhi_recovery_soc` | EZHI recovery SOC | 45 | 5 to 100 (1) | % | [`recovery.yaml`](../automations/recovery.yaml), [`connectivity-problem.yaml`](../automations/connectivity-problem.yaml) (message) |
+| `input_number.ezhi_top_up_interval` | EZHI top-up interval | adjustable | 0 to 30 (1) | day(s) | [`top-up-start.yaml`](../automations/top-up-start.yaml) |
+| `input_number.ezhi_grid_charge_power_to_89` | EZHI grid charge power to 89 | 800 | 0 to 1200 (10) | W | [`top-up-power.yaml`](../automations/top-up-power.yaml) |
+| `input_number.ezhi_grid_charge_power_90_94` | EZHI grid charge power 90-94 | 300 | 0 to 1200 (10) | W | `top-up-power.yaml` |
+| `input_number.ezhi_grid_charge_power_95_100` | EZHI grid charge power 95-100 | 150 | 0 to 1200 (10) | W | `top-up-power.yaml` |
 
 The values are mine. The ranges are suggestions: adjust them to your hardware.
 
@@ -29,6 +33,8 @@ The `initial:` option of the YAML version is not used on purpose: it would reset
 ## Rules of thumb
 
 - Keep the target inside the margin: band min <= target <= band max.
+- An interval of 0 switches the automatic top-up off (you can still start one by hand with the top-up toggle). You can rename a helper afterwards, for example to "EZHI top-up interval (0 = off)": the entity ID stays the same.
+- The grid charge powers are positive numbers. `top-up-power.yaml` sends them as negative setpoints, which charge the battery from the grid. The battery draws only what it can take, so they are upper limits. Your power limit entity must accept negative values (-1200 to 1200). Check the battery manual for the maximum charge current, also at low temperature: a lower value is gentler.
 - The maximum power limit cannot be higher than the maximum of your power limit entity (check its `max` attribute in Developer Tools > States). Make sure the inverter, the battery's discharge rating and the circuit protection are rated for the value you set, and check your local rules. The automations only set the limit, they cannot make the hardware deliver it.
 - The zero export loop works from the limit it last wrote, not from the measured output. If the inverter cannot deliver the full maximum, a sudden load drop can cause more export than with a lower maximum.
 - Lowering the maximum power limit lowers the current power limit too, once the value has stayed unchanged for 10 seconds ([`max-power-limit-clamp.yaml`](../automations/max-power-limit-clamp.yaml)).
@@ -39,6 +45,8 @@ The `initial:` option of the YAML version is not used on purpose: it would reset
 ## Create them in the UI
 
 Settings > Devices & services > Helpers > Create helper > Number. Use the name, range, step and unit from the table, and the display mode "Input field".
+
+Create each helper with exactly the name from the table: Home Assistant builds the entity ID from the name when the helper is created, and the automations use these entity IDs. You can rename a helper afterwards, the entity ID stays the same.
 
 ## Or in `configuration.yaml`
 
@@ -72,7 +80,7 @@ input_number:
     step: 10
     unit_of_measurement: W
     mode: box
-  ezhi_stable_power:
+  ezhi_stable_output_power:
     name: EZHI stable output power
     min: 30
     max: 800
@@ -80,18 +88,46 @@ input_number:
     unit_of_measurement: W
     mode: box
   ezhi_low_battery_soc:
-    name: EZHI low battery level
+    name: EZHI low battery SOC
     min: 5
     max: 50
     step: 1
     unit_of_measurement: "%"
     mode: box
   ezhi_recovery_soc:
-    name: EZHI recovery level
+    name: EZHI recovery SOC
     min: 5
     max: 100
     step: 1
     unit_of_measurement: "%"
+    mode: box
+  ezhi_top_up_interval:
+    name: EZHI top-up interval
+    min: 0
+    max: 30
+    step: 1
+    unit_of_measurement: "day(s)"
+    mode: box
+  ezhi_grid_charge_power_to_89:
+    name: EZHI grid charge power to 89
+    min: 0
+    max: 1200
+    step: 10
+    unit_of_measurement: W
+    mode: box
+  ezhi_grid_charge_power_90_94:
+    name: EZHI grid charge power 90-94
+    min: 0
+    max: 1200
+    step: 10
+    unit_of_measurement: W
+    mode: box
+  ezhi_grid_charge_power_95_100:
+    name: EZHI grid charge power 95-100
+    min: 0
+    max: 1200
+    step: 10
+    unit_of_measurement: W
     mode: box
 ```
 

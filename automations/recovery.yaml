@@ -1,0 +1,64 @@
+# EZHI recovery
+#
+# Switches from "Stable output (auto)" back to "Zero export" once the battery SoC sensor and the
+# grid meter both have valid values and the SoC is at the recovery level or more, for one minute in
+# a row, then sends a persistent notification plus a phone notification. This covers both a battery
+# that has recovered after a low battery switch and sensors that are back after a connectivity
+# problem.
+# In every other mode (Stable output (permanent), No output) it does nothing, so your choice is
+# respected. It also does nothing while input_boolean.ezhi_local_mode is off, or while a top-up is in
+# progress (the top-up uses "Stable output (auto)").
+#
+# It uses a template trigger with "for", so it fires exactly one minute after all the conditions are
+# true (no polling). It also works after a Home Assistant restart. Local mode and the top-up toggle
+# are part of the template, so the minute only starts once local mode is on and no top-up is
+# running. This is also what returns the mode to Zero export when a top-up is ended by turning the
+# toggle off while the mode is still "Stable output (auto)".
+#
+# Replace before use:
+#   sensor.YOUR_EZHI_BATTERY_SOC_SENSOR -> battery state of charge in %
+#   sensor.YOUR_GRID_POWER_SENSOR       -> grid meter power in W
+#   notify.mobile_app_YOUR_PHONE        -> notify service of your phone
+#
+# Adjustable value: input_number.ezhi_recovery_soc -> recovery level in % (my value 45)
+# Tunable: "for" = how long everything must be true
+#
+# Requires helpers: input_select.ezhi_output_mode, input_boolean.ezhi_local_mode,
+# input_boolean.ezhi_top_up, input_number.ezhi_recovery_soc
+
+alias: EZHI recovery
+description: ''
+triggers:
+  - trigger: template
+    value_template: >
+      {{ is_state('input_boolean.ezhi_local_mode', 'on')
+         and is_state('input_boolean.ezhi_top_up', 'off')
+         and is_state('input_select.ezhi_output_mode', 'Stable output (auto)')
+         and has_value('sensor.YOUR_EZHI_BATTERY_SOC_SENSOR')
+         and has_value('sensor.YOUR_GRID_POWER_SENSOR')
+         and states('sensor.YOUR_EZHI_BATTERY_SOC_SENSOR') | float(0)
+             >= states('input_number.ezhi_recovery_soc') | float(22) }}
+    for: '00:01:00'
+conditions:
+  - condition: state
+    entity_id: input_boolean.ezhi_local_mode
+    state: 'on'
+variables:
+  note: >-
+    The battery is at {{ states('sensor.YOUR_EZHI_BATTERY_SOC_SENSOR') }} %
+    (recovery level {{ states('input_number.ezhi_recovery_soc') | float(22) | round(0) | int }} %)
+    and both sensors are available. Mode switched back to Zero export.
+actions:
+  - action: input_select.select_option
+    target:
+      entity_id: input_select.ezhi_output_mode
+    data:
+      option: Zero export
+  - action: notify.persistent_notification
+    data:
+      message: "{{ note }}"
+  - action: notify.mobile_app_YOUR_PHONE
+    data:
+      message: "{{ note }}"
+      title: EZHI recovered
+mode: single

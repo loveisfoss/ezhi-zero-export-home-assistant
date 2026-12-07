@@ -4,13 +4,14 @@
 # reaches the low battery level or lower. Does nothing in any other mode (Stable output or
 # No output) and nothing while input_boolean.ezhi_local_mode is off.
 #
-# It also runs when local mode is switched on again, and checks the SoC then. This covers
-# a battery that dropped to the level while local mode was off, when no crossing was seen.
+# It also runs when local mode is switched on again and when the mode is switched to "Zero export",
+# and checks the SoC then. This covers a battery that dropped to the level while local mode was
+# off or while another mode was active, when no crossing was seen.
 #
 # Replace before use:
 #   sensor.YOUR_EZHI_BATTERY_SOC_SENSOR -> battery state of charge in %
 #
-# Adjustable value: input_number.ezhi_low_battery_soc -> low battery level in % (my value 22).
+# Adjustable value: input_number.ezhi_low_battery_soc -> low battery level in % (my value 35).
 # The switch happens at this SoC or lower. Keep it above the SoC where the inverter stops,
 # and below the recovery level.
 #
@@ -28,6 +29,9 @@ triggers:
   - trigger: state
     entity_id: input_boolean.ezhi_local_mode
     to: 'on'
+  - trigger: state
+    entity_id: input_select.ezhi_output_mode
+    to: Zero export
 conditions:
   - condition: state
     entity_id: input_boolean.ezhi_local_mode

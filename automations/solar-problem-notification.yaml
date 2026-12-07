@@ -1,0 +1,53 @@
+# EZHI solar problem notification
+#
+# Sends a notification (default service and phone) when
+#   - the battery SoC sensor has been unavailable/unknown for one minute, or
+#   - the SoC has been below 25 % for one minute.
+# The low SoC warning is meant to catch a BMS crash that shows 0 %. It does not depend on the mode
+# or on local mode.
+#
+# Replace before use:
+#   sensor.YOUR_EZHI_BATTERY_SOC_SENSOR -> battery state of charge in %
+#   notify.notify                       -> your default notification service (or remove that action)
+#   notify.mobile_app_YOUR_PHONE        -> notify service of your phone
+#
+# Tunables: "below: 25" = SoC warning level in % (my value: the minimum SOC set in the app),
+# "for" = how long the condition must last (one minute here)
+
+alias: EZHI solar problem notification
+description: ''
+triggers:
+  - trigger: state
+    entity_id:
+      - sensor.YOUR_EZHI_BATTERY_SOC_SENSOR
+    to:
+      - unavailable
+      - unknown
+    for:
+      hours: 0
+      minutes: 1
+      seconds: 0
+    id: sensor_lost
+  - trigger: numeric_state
+    entity_id:
+      - sensor.YOUR_EZHI_BATTERY_SOC_SENSOR
+    below: 25
+    for:
+      hours: 0
+      minutes: 1
+      seconds: 0
+    id: low_battery
+conditions: []
+actions:
+  - action: notify.notify
+    data:
+      title: EZHI
+      message: >-
+        {% if trigger.id == 'sensor_lost' %} EZHI is unavailable — check the solar setup!  {% else %}
+        Battery SOC too low - check the solar setup! {% endif %}
+  - action: notify.mobile_app_YOUR_PHONE
+    data:
+      title: EZHI
+      message: >-
+        {% if trigger.id == 'sensor_lost' %} EZHI is unavailable — check the solar setup!  {% else %}
+        Battery SOC too low - check the solar setup! {% endif %}

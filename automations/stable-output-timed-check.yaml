@@ -1,18 +1,19 @@
 # EZHI stable output - Timed check
 #
-# Every minute, while the mode is "Stable output (auto)" or "Stable output (permanent)",
-# write the stable output power again so the inverter stays at that value. A changed
-# stable output power is applied within a minute.
-# Does nothing while input_boolean.ezhi_local_mode is off.
+# Every minute, while the mode is "Stable output (auto)" or "Stable output (permanent)", write the
+# stable output power again if the power limit differs from it, so the inverter stays at that value.
+# A changed stable output power is applied within a minute.
+# Does nothing while input_boolean.ezhi_local_mode is off, or while a top-up is in progress
+# (then top-up-power.yaml writes the limit).
 #
 # Replace before use:
 #   number.YOUR_EZHI_POWER_LIMIT -> number entity that sets the EZHI on-grid power limit
 #
-# Adjustable value: input_number.ezhi_stable_power -> stable output power in W (default 40)
+# Adjustable value: input_number.ezhi_stable_output_power -> stable output power in W (my value 40)
 # Tunable: "/1" = check interval in minutes
 #
 # Requires helpers: input_select.ezhi_output_mode, input_boolean.ezhi_local_mode,
-# input_number.ezhi_stable_power
+# input_boolean.ezhi_top_up, input_number.ezhi_stable_output_power
 
 alias: EZHI stable output - Timed check
 description: ''
@@ -24,15 +25,23 @@ conditions:
     entity_id: input_boolean.ezhi_local_mode
     state: 'on'
   - condition: state
+    entity_id: input_boolean.ezhi_top_up
+    state: 'off'
+  - condition: state
     entity_id: input_select.ezhi_output_mode
     state:
       - Stable output (auto)
       - Stable output (permanent)
+  - condition: template
+    value_template: |
+      {{ is_number(states('number.YOUR_EZHI_POWER_LIMIT'))
+         and states('number.YOUR_EZHI_POWER_LIMIT') | float
+         != states('input_number.ezhi_stable_output_power') | float(40) | round(0) }}
 actions:
   - action: number.set_value
     metadata: {}
     target:
       entity_id: number.YOUR_EZHI_POWER_LIMIT
     data:
-      value: "{{ states('input_number.ezhi_stable_power') | float(40) | round(0) }}"
+      value: "{{ states('input_number.ezhi_stable_output_power') | float(40) | round(0) }}"
 mode: single

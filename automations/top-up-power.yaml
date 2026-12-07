@@ -1,0 +1,81 @@
+# EZHI top-up power
+#
+# While the top-up toggle is on, this is the only automation that writes the on-grid setpoint:
+#   - from 09:00 until the grid charge start time: the stable output power (positive, discharging
+#     a little)
+#   - at any other time of day (from the grid charge start time, also overnight and until 09:00):
+#     a NEGATIVE setpoint, which charges the battery from the grid. Its size depends on the SoC:
+#     grid charge power to 89 %, 90-94 % and 95-100 %. The top-up keeps charging past midnight
+#     until the battery is full.
+# The battery only draws what it can take, so the grid charge powers are upper limits.
+# It runs when the toggle is turned on, on every SoC change and every minute, and sends a
+# notification when the grid charging starts.
+#
+# Replace before use:
+#   sensor.YOUR_EZHI_BATTERY_SOC_SENSOR -> battery state of charge in %
+#   number.YOUR_EZHI_POWER_LIMIT        -> number entity that sets the EZHI on-grid power limit
+#                                          (it must accept negative values, -1200 to 1200)
+#   notify.mobile_app_YOUR_PHONE        -> notify service of your phone
+#
+# Adjustable values: input_number.ezhi_grid_charge_power_to_89, _90_94 and _95_100 (W, positive),
+# input_number.ezhi_stable_output_power, input_datetime.ezhi_top_up_grid_charge_start (time only)
+# Tunables: the SoC steps 90 and 95, and "09:00:00" in grid_phase (the start of the stable output
+# window, the same time as the start time in top-up-start.yaml)
+#
+# Requires helpers: input_boolean.ezhi_local_mode, input_boolean.ezhi_top_up,
+# input_datetime.ezhi_top_up_grid_charge_start, input_number.ezhi_stable_output_power,
+# input_number.ezhi_grid_charge_power_to_89, input_number.ezhi_grid_charge_power_90_94,
+# input_number.ezhi_grid_charge_power_95_100
+
+alias: EZHI top-up power
+description: ''
+triggers:
+  - trigger: state
+    entity_id: input_boolean.ezhi_top_up
+    to: 'on'
+  - trigger: state
+    entity_id: sensor.YOUR_EZHI_BATTERY_SOC_SENSOR
+  - trigger: time_pattern
+    minutes: /1
+  - trigger: time
+    at: input_datetime.ezhi_top_up_grid_charge_start
+    id: grid_start
+conditions:
+  - condition: state
+    entity_id: input_boolean.ezhi_local_mode
+    state: 'on'
+  - condition: state
+    entity_id: input_boolean.ezhi_top_up
+    state: 'on'
+  - condition: template
+    value_template: "{{ states('sensor.YOUR_EZHI_BATTERY_SOC_SENSOR') | is_number }}"
+variables:
+  soc: "{{ states('sensor.YOUR_EZHI_BATTERY_SOC_SENSOR') | float(0) }}"
+  grid_phase: >-
+    {{ not ('09:00:00' <= now().strftime('%H:%M:%S')
+            < states('input_datetime.ezhi_top_up_grid_charge_start')) }}
+  grid_power: >-
+    {{ states('input_number.ezhi_grid_charge_power_to_89') | float(800) if soc < 90
+       else states('input_number.ezhi_grid_charge_power_90_94') | float(300) if soc < 95
+       else states('input_number.ezhi_grid_charge_power_95_100') | float(150) }}
+  setpoint: "{{ (0 - grid_power) if grid_phase else states('input_number.ezhi_stable_output_power') | float(40) }}"
+  setpoint_now: "{{ states('number.YOUR_EZHI_POWER_LIMIT') | float(0) }}"
+actions:
+  - if: "{{ trigger.id == 'grid_start' }}"
+    then:
+      - action: notify.persistent_notification
+        data:
+          message: "EZHI top-up: grid charging started. The battery is at {{ soc | round(0) | int }} %."
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          message: "Grid charging started. The battery is at {{ soc | round(0) | int }} %."
+          title: EZHI top-up
+  - if: "{{ (setpoint_now | round(0)) != (setpoint | round(0)) }}"
+    then:
+      - action: number.set_value
+        target:
+          entity_id: number.YOUR_EZHI_POWER_LIMIT
+        data:
+          value: "{{ setpoint | round(0) }}"
+mode: single
+max_exceeded: silent
