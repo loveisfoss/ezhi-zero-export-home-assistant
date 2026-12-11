@@ -40,6 +40,7 @@ The `initial:` option of the YAML version is not used on purpose: it would reset
 - Lowering the maximum power limit lowers the current power limit too, once the value has stayed unchanged for 10 seconds ([`max-power-limit-clamp.yaml`](../automations/max-power-limit-clamp.yaml)).
 - Keep the recovery level above the low battery level, and the low battery level above the SoC where the inverter stops (see the README).
 - A changed stable output power is applied within a minute by the timed check. The zero export values apply on the next grid meter reading.
+- The season automation sets the low battery level, the recovery level, the maximum power limit and the grid charge start time when the season changes ([`ezhi-seasons.md`](ezhi-seasons.md)). A manual change lasts until the next season change.
 - The 30 W minimum power limit is fixed in `zero-export.yaml`.
 
 ## Create them in the UI

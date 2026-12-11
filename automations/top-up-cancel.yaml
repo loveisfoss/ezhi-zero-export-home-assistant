@@ -1,9 +1,11 @@
 # EZHI top-up cancel
 #
-# Turns the top-up toggle off when you select "Zero export", "Stable output (permanent)" or
-# "No output" yourself, or when you switch local mode off. The automations that act on those
-# modes then take over (the zero export loop, the stable output and no output timed checks).
-# "Stable output (auto)" does not cancel the top-up, because the top-up itself uses it.
+# Turns the top-up toggle off when YOU select "Zero export", "Stable output (permanent)" or
+# "No output", or when you switch local mode off. Mode changes made by automations (for example
+# top-up-set-mode.yaml switching a hard top-up to "No output") do not cancel the top-up: the
+# automation checks that a person made the change. The automations that act on the selected mode
+# then take over (the zero export loop, the stable output and no output timed checks).
+# "Stable output (auto)" does not cancel the top-up, because a soft top-up uses it.
 #
 # Requires helpers: input_select.ezhi_output_mode, input_boolean.ezhi_local_mode,
 # input_boolean.ezhi_top_up
@@ -17,13 +19,17 @@ triggers:
       - Zero export
       - Stable output (permanent)
       - No output
+    id: mode
   - trigger: state
     entity_id: input_boolean.ezhi_local_mode
     to: 'off'
+    id: local_off
 conditions:
   - condition: state
     entity_id: input_boolean.ezhi_top_up
     state: 'on'
+  - condition: template
+    value_template: "{{ trigger.id != 'mode' or trigger.to_state.context.user_id is not none }}"
 actions:
   - action: input_boolean.turn_off
     target:

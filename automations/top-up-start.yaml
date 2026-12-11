@@ -1,9 +1,8 @@
 # EZHI top-up start
 #
 # Every day at 09:00, if the battery has not shown 100 % for the top-up interval or longer,
-# turns the top-up toggle on and sends a persistent and a phone notification. The top-up then
-# runs by itself: top-up-toggled-on-set-stable-output-auto.yaml sets the mode and
-# top-up-power.yaml writes the setpoint (stable output power first, grid charging later).
+# turns the top-up toggle on and notifies you (if the notification toggles are on). The top-up then
+# runs by itself: top-up-set-mode.yaml sets the mode and top-up-power.yaml writes the setpoint.
 # An interval of 0 switches the automatic top-up off (you can still turn the toggle on by hand).
 #
 # Only starts from "Zero export" or "Stable output (auto)": "Stable output (permanent)" and
@@ -17,8 +16,10 @@
 # Tunable: "09:00:00" = start time
 #
 # Requires helpers: input_select.ezhi_output_mode, input_boolean.ezhi_local_mode,
-# input_boolean.ezhi_top_up, input_datetime.ezhi_last_full_charge,
-# input_datetime.ezhi_top_up_grid_charge_start, input_number.ezhi_top_up_interval
+# input_boolean.ezhi_top_up, input_boolean.ezhi_hard_top_up, input_boolean.ezhi_top_up_grid_charge,
+# input_boolean.ezhi_phone_notifications, input_boolean.ezhi_ha_notifications,
+# input_datetime.ezhi_last_full_charge, input_datetime.ezhi_top_up_grid_charge_start,
+# input_number.ezhi_top_up_interval
 
 alias: EZHI top-up start
 description: ''
@@ -29,9 +30,11 @@ variables:
   days: "{{ (now().timestamp() - state_attr('input_datetime.ezhi_last_full_charge', 'timestamp') | float(0)) / 86400 }}"
   interval: "{{ states('input_number.ezhi_top_up_interval') | float(10) }}"
   note: >-
-    {{ 'No full charge for ' ~ (days | round(0) | int) ~ ' days. Stable output power until '
-       ~ states('input_datetime.ezhi_top_up_grid_charge_start')[:5]
-       ~ ', then grid charging until the battery is full.' }}
+    {{ 'No full charge for ' ~ (days | round(0) | int) ~ ' days. '
+       ~ ('Hard top-up (no output)' if is_state('input_boolean.ezhi_hard_top_up', 'on') else 'Soft top-up (stable output power)')
+       ~ ((' until ' ~ states('input_datetime.ezhi_top_up_grid_charge_start')[:5] ~ ', then grid charging until the battery is full.')
+          if is_state('input_boolean.ezhi_top_up_grid_charge', 'on')
+          else ' until the battery is full, from solar only.') }}
 conditions:
   - condition: state
     entity_id: input_boolean.ezhi_local_mode
@@ -50,11 +53,15 @@ actions:
   - action: input_boolean.turn_on
     target:
       entity_id: input_boolean.ezhi_top_up
-  - action: notify.persistent_notification
-    data:
-      message: "EZHI top-up started. {{ note }}"
-  - action: notify.mobile_app_YOUR_PHONE
-    data:
-      message: "{{ note }}"
-      title: EZHI top-up started
+  - if: "{{ is_state('input_boolean.ezhi_ha_notifications', 'on') }}"
+    then:
+      - action: notify.persistent_notification
+        data:
+          message: "EZHI top-up started. {{ note }}"
+  - if: "{{ is_state('input_boolean.ezhi_phone_notifications', 'on') }}"
+    then:
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          message: "{{ note }}"
+          title: EZHI top-up started
 mode: single

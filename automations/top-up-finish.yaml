@@ -1,7 +1,7 @@
 # EZHI top-up finish
 #
 # When the battery stays above 99 % for one minute while the top-up toggle is on, turns the toggle
-# off, switches back to "Zero export" and sends a persistent and a phone notification.
+# off, switches back to "Zero export" and notifies you (if the notification toggles are on).
 # It is a template trigger, so it also ends a top-up that you start by hand while the battery is
 # already at 100 %. The notification then says that the battery was already full.
 #
@@ -13,7 +13,8 @@
 # "for" = how long the battery must stay full (one minute here)
 #
 # Requires helpers: input_select.ezhi_output_mode, input_boolean.ezhi_local_mode,
-# input_boolean.ezhi_top_up
+# input_boolean.ezhi_top_up, input_boolean.ezhi_phone_notifications,
+# input_boolean.ezhi_ha_notifications
 
 alias: EZHI top-up finish
 description: ''
@@ -47,11 +48,15 @@ actions:
       entity_id: input_select.ezhi_output_mode
     data:
       option: Zero export
-  - action: notify.persistent_notification
-    data:
-      message: "EZHI top-up finished. {{ note }}"
-  - action: notify.mobile_app_YOUR_PHONE
-    data:
-      message: "{{ note }}"
-      title: EZHI top-up finished
+  - if: "{{ is_state('input_boolean.ezhi_ha_notifications', 'on') }}"
+    then:
+      - action: notify.persistent_notification
+        data:
+          message: "EZHI top-up finished. {{ note }}"
+  - if: "{{ is_state('input_boolean.ezhi_phone_notifications', 'on') }}"
+    then:
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          message: "{{ note }}"
+          title: EZHI top-up finished
 mode: single

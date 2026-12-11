@@ -18,7 +18,10 @@
 # The "1 minute" in the outcome text should match recovery.yaml.
 # The recovery level in the text comes from input_number.ezhi_recovery_soc.
 #
+# The notifications follow input_boolean.ezhi_ha_notifications and input_boolean.ezhi_phone_notifications.
+#
 # Requires helpers: input_select.ezhi_output_mode, input_boolean.ezhi_local_mode,
+# input_boolean.ezhi_ha_notifications, input_boolean.ezhi_phone_notifications,
 # input_number.ezhi_recovery_soc
 
 alias: EZHI connectivity problem
@@ -86,15 +89,19 @@ actions:
           entity_id: input_select.ezhi_output_mode
         data:
           option: Stable output (auto)
-  - action: notify.persistent_notification
-    metadata: {}
-    data:
-      message: >-
-        EZHI Warning! {{ problem }} {{ outcome }}
-  - action: notify.mobile_app_YOUR_PHONE
-    metadata: {}
-    data:
-      message: >-
-        {{ problem }} {{ outcome }}
-      title: EZHI Warning!
+  - if: "{{ is_state('input_boolean.ezhi_ha_notifications', 'on') }}"
+    then:
+      - action: notify.persistent_notification
+        metadata: {}
+        data:
+          message: >-
+            EZHI Warning! {{ problem }} {{ outcome }}
+  - if: "{{ is_state('input_boolean.ezhi_phone_notifications', 'on') }}"
+    then:
+      - action: notify.mobile_app_YOUR_PHONE
+        metadata: {}
+        data:
+          message: >-
+            {{ problem }} {{ outcome }}
+          title: EZHI Warning!
 mode: single

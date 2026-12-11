@@ -1,0 +1,32 @@
+# EZHI top-up set mode
+#
+# When the top-up toggle is turned on, or the hard top-up toggle changes during a top-up, sets the
+# mode: "No output" for a hard top-up, "Stable output (auto)" for a soft one. The zero export loop
+# therefore does not run during a top-up. It overrides any mode. Does nothing while
+# input_boolean.ezhi_local_mode is off.
+#
+# Requires helpers: input_select.ezhi_output_mode, input_boolean.ezhi_local_mode,
+# input_boolean.ezhi_top_up, input_boolean.ezhi_hard_top_up
+
+alias: EZHI top-up set mode
+description: ''
+triggers:
+  - trigger: state
+    entity_id: input_boolean.ezhi_top_up
+    to: 'on'
+  - trigger: state
+    entity_id: input_boolean.ezhi_hard_top_up
+conditions:
+  - condition: state
+    entity_id: input_boolean.ezhi_local_mode
+    state: 'on'
+  - condition: state
+    entity_id: input_boolean.ezhi_top_up
+    state: 'on'
+actions:
+  - action: input_select.select_option
+    target:
+      entity_id: input_select.ezhi_output_mode
+    data:
+      option: "{{ 'No output' if is_state('input_boolean.ezhi_hard_top_up', 'on') else 'Stable output (auto)' }}"
+mode: single

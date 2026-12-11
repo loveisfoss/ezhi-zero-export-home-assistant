@@ -11,6 +11,9 @@
 #   notify.notify                       -> your default notification service (or remove that action)
 #   notify.mobile_app_YOUR_PHONE        -> notify service of your phone
 #
+# The notifications follow input_boolean.ezhi_ha_notifications (notify.notify) and
+# input_boolean.ezhi_phone_notifications (the phone). With both off this warning is silent.
+#
 # Tunables: "below: 25" = SoC warning level in % (my value: the minimum SOC set in the app),
 # "for" = how long the condition must last (one minute here)
 
@@ -39,15 +42,20 @@ triggers:
     id: low_battery
 conditions: []
 actions:
-  - action: notify.notify
-    data:
-      title: EZHI
-      message: >-
-        {% if trigger.id == 'sensor_lost' %} EZHI is unavailable — check the solar setup!  {% else %}
-        Battery SOC too low - check the solar setup! {% endif %}
-  - action: notify.mobile_app_YOUR_PHONE
-    data:
-      title: EZHI
-      message: >-
-        {% if trigger.id == 'sensor_lost' %} EZHI is unavailable — check the solar setup!  {% else %}
-        Battery SOC too low - check the solar setup! {% endif %}
+  - if: "{{ is_state('input_boolean.ezhi_ha_notifications', 'on') }}"
+    then:
+      - action: notify.notify
+        data:
+          title: EZHI
+          message: >-
+            {% if trigger.id == 'sensor_lost' %} EZHI is unavailable — check the solar setup!  {% else %}
+            Battery SOC too low - check the solar setup! {% endif %}
+  - if: "{{ is_state('input_boolean.ezhi_phone_notifications', 'on') }}"
+    then:
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          title: EZHI
+          message: >-
+            {% if trigger.id == 'sensor_lost' %} EZHI is unavailable — check the solar setup!  {% else %}
+            Battery SOC too low - check the solar setup! {% endif %}
+mode: single

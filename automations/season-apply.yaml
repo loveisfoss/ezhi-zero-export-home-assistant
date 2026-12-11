@@ -1,0 +1,113 @@
+# EZHI season apply
+#
+# When the season changes, writes the values of the new season: the inverter's minimum SOC and
+# discharge protection, the low battery level, the recovery level, the maximum power limit and the
+# grid charge start time. It does not run when Home Assistant restarts or when the helper wakes up
+# from "unknown", so manual changes are not overwritten until the next season change.
+# The inverter numbers are written in an order that keeps the discharge protection above the minimum
+# SOC: protection first when the values go up, minimum SOC first when they go down.
+# In cloud mode (local mode off) writes to the inverter numbers have no effect: select the season
+# again after switching local mode on.
+#
+# Replace before use:
+#   number.YOUR_EZHI_SOC_MINIMUM          -> inverter minimum SOC number entity
+#   number.YOUR_EZHI_DISCHARGE_PROTECTION -> inverter discharge protection number entity
+#
+# Tunables: the values in the "table" variable (these are my values)
+#
+# Requires helpers: input_select.ezhi_season, input_number.ezhi_low_battery_soc,
+# input_number.ezhi_recovery_soc, input_number.ezhi_max_power_limit,
+# input_datetime.ezhi_top_up_grid_charge_start
+
+alias: EZHI season apply
+description: ''
+triggers:
+  - trigger: state
+    entity_id: input_select.ezhi_season
+conditions:
+  - condition: template
+    value_template: >
+      {{ trigger.from_state is not none
+         and trigger.from_state.state not in ['unknown', 'unavailable']
+         and trigger.to_state.state not in ['unknown', 'unavailable'] }}
+variables:
+  table:
+    Summer:
+      soc_min: 20
+      protection: 27
+      low: 32
+      recovery: 37
+      grid_start: '19:00:00'
+      max_power: 800
+    Mid-season:
+      soc_min: 25
+      protection: 32
+      low: 37
+      recovery: 42
+      grid_start: '15:00:00'
+      max_power: 600
+    Winter:
+      soc_min: 30
+      protection: 37
+      low: 42
+      recovery: 47
+      grid_start: '14:00:00'
+      max_power: 400
+  p: "{{ table[states('input_select.ezhi_season')] }}"
+  raising: "{{ p.soc_min > states('number.YOUR_EZHI_SOC_MINIMUM') | float(0) }}"
+actions:
+  - choose:
+      - conditions: "{{ raising }}"
+        sequence:
+          - action: number.set_value
+            target:
+              entity_id: number.YOUR_EZHI_DISCHARGE_PROTECTION
+            data:
+              value: "{{ p.protection }}"
+          - action: number.set_value
+            target:
+              entity_id: number.YOUR_EZHI_SOC_MINIMUM
+            data:
+              value: "{{ p.soc_min }}"
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.ezhi_recovery_soc
+            data:
+              value: "{{ p.recovery }}"
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.ezhi_low_battery_soc
+            data:
+              value: "{{ p.low }}"
+    default:
+      - action: number.set_value
+        target:
+          entity_id: number.YOUR_EZHI_SOC_MINIMUM
+        data:
+          value: "{{ p.soc_min }}"
+      - action: number.set_value
+        target:
+          entity_id: number.YOUR_EZHI_DISCHARGE_PROTECTION
+        data:
+          value: "{{ p.protection }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.ezhi_low_battery_soc
+        data:
+          value: "{{ p.low }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.ezhi_recovery_soc
+        data:
+          value: "{{ p.recovery }}"
+  - action: input_number.set_value
+    target:
+      entity_id: input_number.ezhi_max_power_limit
+    data:
+      value: "{{ p.max_power }}"
+  - action: input_datetime.set_datetime
+    target:
+      entity_id: input_datetime.ezhi_top_up_grid_charge_start
+    data:
+      time: "{{ p.grid_start }}"
+mode: single

@@ -2,14 +2,16 @@
 #
 # Every minute, while the mode is "No output", set the power limit to 0 W again if it is not
 # already 0, so the inverter stays at no output.
-# Does nothing while input_boolean.ezhi_local_mode is off.
+# Does nothing while input_boolean.ezhi_local_mode is off, or while a top-up is in progress (a hard
+# top-up uses "No output", and top-up-power.yaml writes the limit, which can be negative).
 #
 # Replace before use:
 #   number.YOUR_EZHI_POWER_LIMIT -> number entity that sets the EZHI on-grid power limit
 #
 # Tunable: "/1" = check interval in minutes
 #
-# Requires helpers: input_select.ezhi_output_mode, input_boolean.ezhi_local_mode
+# Requires helpers: input_select.ezhi_output_mode, input_boolean.ezhi_local_mode,
+# input_boolean.ezhi_top_up
 
 alias: EZHI no output - Timed check
 description: ''
@@ -20,6 +22,9 @@ conditions:
   - condition: state
     entity_id: input_select.ezhi_output_mode
     state: No output
+  - condition: state
+    entity_id: input_boolean.ezhi_top_up
+    state: 'off'
   - condition: template
     value_template: |
       {{ is_number(states('number.YOUR_EZHI_POWER_LIMIT'))

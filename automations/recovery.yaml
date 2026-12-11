@@ -23,8 +23,11 @@
 # Adjustable value: input_number.ezhi_recovery_soc -> recovery level in % (my value 45)
 # Tunable: "for" = how long everything must be true
 #
+# The notifications follow input_boolean.ezhi_ha_notifications and input_boolean.ezhi_phone_notifications.
+#
 # Requires helpers: input_select.ezhi_output_mode, input_boolean.ezhi_local_mode,
-# input_boolean.ezhi_top_up, input_number.ezhi_recovery_soc
+# input_boolean.ezhi_top_up, input_boolean.ezhi_ha_notifications,
+# input_boolean.ezhi_phone_notifications, input_number.ezhi_recovery_soc
 
 alias: EZHI recovery
 description: ''
@@ -54,11 +57,15 @@ actions:
       entity_id: input_select.ezhi_output_mode
     data:
       option: Zero export
-  - action: notify.persistent_notification
-    data:
-      message: "{{ note }}"
-  - action: notify.mobile_app_YOUR_PHONE
-    data:
-      message: "{{ note }}"
-      title: EZHI recovered
+  - if: "{{ is_state('input_boolean.ezhi_ha_notifications', 'on') }}"
+    then:
+      - action: notify.persistent_notification
+        data:
+          message: "{{ note }}"
+  - if: "{{ is_state('input_boolean.ezhi_phone_notifications', 'on') }}"
+    then:
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          message: "{{ note }}"
+          title: EZHI recovered
 mode: single

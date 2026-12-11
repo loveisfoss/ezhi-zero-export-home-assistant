@@ -1,0 +1,37 @@
+# EZHI season select
+#
+# Sets the season helper from the calendar: April to September = Summer, March and October =
+# Mid-season, November to February = Winter. It runs every day at 00:05, when Home Assistant
+# starts and when "season auto" is switched on, and only while input_boolean.ezhi_season_auto is on.
+# season-apply.yaml then writes the values of the new season.
+# To pick a season by hand, switch "season auto" off and select the season yourself.
+#
+# Tunable: the months in the template
+#
+# Requires helpers: input_select.ezhi_season, input_boolean.ezhi_season_auto
+
+alias: EZHI season select
+description: ''
+triggers:
+  - trigger: time
+    at: '00:05:00'
+  - trigger: homeassistant
+    event: start
+  - trigger: state
+    entity_id: input_boolean.ezhi_season_auto
+    to: 'on'
+conditions:
+  - condition: state
+    entity_id: input_boolean.ezhi_season_auto
+    state: 'on'
+variables:
+  season: "{{ 'Summer' if now().month in [4, 5, 6, 7, 8, 9] else ('Mid-season' if now().month in [3, 10] else 'Winter') }}"
+actions:
+  - if: "{{ not is_state('input_select.ezhi_season', season) }}"
+    then:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.ezhi_season
+        data:
+          option: "{{ season }}"
+mode: single
